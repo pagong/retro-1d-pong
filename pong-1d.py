@@ -35,7 +35,7 @@ COLOR_BONUS = (255, 255, 0)    # yellow
 
 # --- Initialization ---
 
-import audio_pwm
+import audio_pong as audio_pwm
 
 pixels = neopixel.NeoPixel(PIXEL_PIN, NUM_PIXELS, brightness=BRIGHTNESS, auto_write=False)
 
@@ -61,6 +61,7 @@ class Game():
         self.speed_increment = 0.95   # Speed Increment at each Hit
         self.bonus_increment = 0.85   # Speed Increment for perfect Hit
         self.win_score = 10           # Score Points needed for WIN (5)    
+        self.hue = 0                  # used for rainbow effects
         self.reset()
 
     def reset(self):
@@ -73,7 +74,10 @@ class Game():
 
 # HIT_ZONE_SIZE = 8     # size of Hit Zone at both Ends (10)
 # BONUS_ZONE = 3        # subset of Hit Zone (used for perfect hits)
-Paddles = ( (10, 4), (8, 3), (6, 2), (4, 1), (4, 1) )
+Paddles = ( (10, 4), (8, 3), (8, 3), (8, 3),
+                     (6, 2), (6, 2), (6, 2),
+                     (4, 1), (4, 1), (4, 1),
+                     (4, 1), (4, 1), (4, 1), )
 
 # --- Player variables ---
 
@@ -84,17 +88,15 @@ class Player():
 
     def reset(self):
         self.score = 0
-        level = 0
-        self.hit_zone = Paddles[level][0]
-        self.bonus_zone = Paddles[level][1]
+        self.hit_zone = Paddles[self.score][0]
+        self.bonus_zone = Paddles[self.score][1]
         self.button = True
         self.previous = True
     
     def increment_score(self):
         self.score += 1
-        level = (self.score + 2) // 3
-        self.hit_zone = Paddles[level][0]
-        self.bonus_zone = Paddles[level][1]
+        self.hit_zone = Paddles[self.score][0]
+        self.bonus_zone = Paddles[self.score][1]
 
 player1 = Player()
 player2 = Player()
@@ -201,8 +203,6 @@ def init_game():
         pong.direction = random.randint(-1, 1)
 
 def play_game():
-    global last_move, speed, direction, ball_pos
-
     now = time.monotonic()
    
     # read Button states (False = pressed, due to Pull-Up)
@@ -282,18 +282,15 @@ def animate_rainbow(hue):
         pixels[middle+i] = color
         pixels[middle-i] = color
 
-hue = 0
 def wait_for_players():
-    global hue, game_over
-    
     time.sleep(0.1)
     init_game()
     
     # illuminate both button LEDs
     led_p1.value = True
     led_p2.value = True
-    animate_rainbow(hue)
-    hue += 1
+    animate_rainbow(pong.hue)
+    pong.hue += 1
     draw_board(clear=False)
 
     # check any key press --> then start game
@@ -311,3 +308,4 @@ while True:
         wait_for_players()
     else:
         play_game()
+
