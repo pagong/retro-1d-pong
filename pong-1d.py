@@ -36,14 +36,12 @@ COLOR_BONUS = (255, 255, 0)    # yellow
 # --- Initialization ---
 
 import audio_pong as audio_pwm
+import keypad
 
 pixels = neopixel.NeoPixel(PIXEL_PIN, NUM_PIXELS, brightness=BRIGHTNESS, auto_write=False)
 
-btn_p1 = digitalio.DigitalInOut(BTN_P1_PIN)
-btn_p1.switch_to_input(pull=digitalio.Pull.UP)
-
-btn_p2 = digitalio.DigitalInOut(BTN_P2_PIN)
-btn_p2.switch_to_input(pull=digitalio.Pull.UP)
+button_list = ( BTN_P1_PIN, BTN_P2_PIN )
+buttons = keypad.Keys(button_list, value_when_pressed=False, pull=True)
 
 led_p1 = digitalio.DigitalInOut(LED_P1_PIN)
 led_p1.switch_to_output(False)
@@ -72,8 +70,8 @@ class Game():
         self.speed = self.start_speed
         self.last_move = time.monotonic()
 
-# HIT_ZONE_SIZE = 8     # size of Hit Zone at both Ends (10)
-# BONUS_ZONE = 3        # subset of Hit Zone (used for perfect hits)
+# HIT_ZONE      # size of Hit Zone at both Ends = normal + bonus
+# BONUS_ZONE    # used for perfect hits
 Paddles = ( (10, 4), (8, 3), (8, 3), (8, 3),
                      (6, 2), (6, 2), (6, 2),
                      (4, 1), (4, 1), (4, 1),
@@ -90,8 +88,6 @@ class Player():
         self.score = 0
         self.hit_zone = Paddles[self.score][0]
         self.bonus_zone = Paddles[self.score][1]
-        self.button = True
-        self.previous = True
     
     def increment_score(self):
         self.score += 1
@@ -140,6 +136,10 @@ def do_game_over():
 
 def show_score_and_reset(scorer):
     """Show the current game score, play Sounds, and start the next round"""
+
+    # turn off both button LEDs
+    led_p1.value = False
+    led_p2.value = False
 
     # If error: short red Flash and error Sound
     pixels.fill(COLOR_MISS)
@@ -205,13 +205,13 @@ def init_game():
 def play_game():
     now = time.monotonic()
    
-    # read Button states (False = pressed, due to Pull-Up)
-    player1.button = btn_p1.value
-    player2.button = btn_p2.value
-    p1_pressed = (not player1.button) and player1.previous
-    p2_pressed = (not player2.button) and player2.previous
-    player1.previous = player1.button
-    player2.previous = player2.button
+    p1_pressed = p2_pressed = False
+    event = buttons.events.get()
+    if event:
+        if event.pressed:
+            button_num = event.key_number
+            p1_pressed = button_num == 0
+            p2_pressed = button_num == 1
 
     # Check Player 1 (Green)
     if pong.direction == -1:
@@ -255,7 +255,7 @@ def play_game():
                 pong.last_move = time.monotonic()
                 return
 
-    # move Ball after current pause has passed
+    # move Ball after current Tick has passed
     if now - pong.last_move >= pong.speed:
         pong.ball_pos += pong.direction
         pong.last_move = now
@@ -294,11 +294,13 @@ def wait_for_players():
     draw_board(clear=False)
 
     # check any key press --> then start game
-    if not btn_p1.value or not btn_p2.value:
-        audio_pwm.sfx_init()
-        pong.game_over = False
-        led_p1.value = False
-        led_p2.value = False
+    event = buttons.events.get()
+    if event:
+        if event.pressed:
+            pong.game_over = False
+            led_p1.value = False
+            led_p2.value = False
+            audio_pwm.sfx_init()
 
 
 # --- Main loop ---
